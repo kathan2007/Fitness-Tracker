@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <radialGradient id="g-captain-america" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </radialGradient>
+  </defs>
+  <rect width="200" height="200" rx="32" fill="url(#g-captain-america)"/>
+  <circle cx="100" cy="100" r="82" fill="none" stroke="#EF4444" stroke-width="2" stroke-opacity="0.45"/>
+  <circle cx="100" cy="100" r="52" fill="#DC2626" stroke="#FFF" stroke-width="3"/><circle cx="100" cy="100" r="38" fill="#FFF"/><circle cx="100" cy="100" r="26" fill="#1D4ED8"/><polygon points="100,78 106,94 123,94 109,104 114,120 100,110 86,120 91,104 77,94 94,94" fill="#FFF"/>
+  <rect x="46" y="164" width="108" height="24" rx="12" fill="rgba(8,10,15,0.85)" stroke="#EF4444" stroke-width="1.5"/>
+  <text x="100" y="180" font-family="Arial, sans-serif" font-weight="800" font-size="11" letter-spacing="2" fill="#FFFFFF" text-anchor="middle">CAPTAIN</text>
+</svg>

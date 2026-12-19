@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <radialGradient id="g-vegeta" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </radialGradient>
+  </defs>
+  <rect width="200" height="200" rx="32" fill="url(#g-vegeta)"/>
+  <circle cx="100" cy="100" r="82" fill="none" stroke="#FACC15" stroke-width="2" stroke-opacity="0.45"/>
+  <path d="M58 145 L75 56 L100 84 L125 56 L142 145 Z" fill="#FACC15" stroke="#FFF" stroke-width="3"/><circle cx="100" cy="112" r="14" fill="#1D4ED8" stroke="#FFF" stroke-width="2"/>
+  <rect x="46" y="164" width="108" height="24" rx="12" fill="rgba(8,10,15,0.85)" stroke="#FACC15" stroke-width="1.5"/>
+  <text x="100" y="180" font-family="Arial, sans-serif" font-weight="800" font-size="11" letter-spacing="2" fill="#FFFFFF" text-anchor="middle">PRINCE</text>
+</svg>

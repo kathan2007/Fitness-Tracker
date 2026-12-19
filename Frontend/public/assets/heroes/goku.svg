@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <radialGradient id="hg-goku" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </radialGradient>
+  </defs>
+  <rect width="200" height="200" rx="28" fill="url(#hg-goku)"/>
+  <circle cx="100" cy="100" r="82" fill="none" stroke="#F59E0B" stroke-width="2" stroke-opacity="0.55"/>
+  <path d="M100 28 L118 72 L162 62 L130 94 L156 132 L106 114 L98 164 L84 114 L42 130 L68 94 L38 60 L84 72 Z" fill="#F59E0B" stroke="#FFF" stroke-width="3"/><circle cx="100" cy="96" r="16" fill="#0F172A" stroke="#FFF" stroke-width="2"/><text x="100" y="102" font-family="Arial" font-weight="900" font-size="14" fill="#F59E0B" text-anchor="middle">悟</text>
+  <rect x="44" y="162" width="112" height="24" rx="12" fill="rgba(15,23,42,0.88)" stroke="#F59E0B" stroke-width="1.5"/>
+  <text x="100" y="178" font-family="Arial, sans-serif" font-weight="800" font-size="11" letter-spacing="2" fill="#FFFFFF" text-anchor="middle">GOKU</text>
+</svg>

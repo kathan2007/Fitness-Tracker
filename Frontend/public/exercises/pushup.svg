@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180">
+  <defs>
+    <linearGradient id="exbg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#171D2D"/>
+      <stop offset="100%" stop-color="#090C14"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="180" rx="18" fill="url(#exbg)"/>
+  <line x1="20" y1="146" x2="220" y2="146" stroke="rgba(255,255,255,0.16)" stroke-width="2" stroke-linecap="round"/>
+  
+    <g>
+      <animateTransform attributeName="transform" type="translate" values="0,0; 0,20; 0,0" dur="1.6s" repeatCount="indefinite"/>
+      <circle cx="164" cy="92" r="10" fill="#00E5FF"/>
+      <line x1="66" y1="122" x2="154" y2="96" stroke="#E2E8F0" stroke-width="8" stroke-linecap="round"/>
+      <line x1="146" y1="100" x2="146" y2="126" stroke="#FF4D2E" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <line x1="56" y1="144" x2="66" y2="122" stroke="#94A3B8" stroke-width="6" stroke-linecap="round"/>
+    
+  <rect x="12" y="10" width="64" height="20" rx="10" fill="rgba(255,77,46,0.22)" stroke="#FF4D2E" stroke-width="1"/>
+  <text x="44" y="23" font-family="Arial, sans-serif" font-weight="800" font-size="9" fill="#FF6B4A" text-anchor="middle">FORM DEMO</text>
+  <text x="120" y="167" font-family="Arial, sans-serif" font-weight="700" font-size="11" fill="rgba(255,255,255,0.8)" text-anchor="middle">PUSH-UP</text>
+</svg>

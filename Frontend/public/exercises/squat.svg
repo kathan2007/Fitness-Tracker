@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180">
+  <defs>
+    <linearGradient id="exbg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#171D2D"/>
+      <stop offset="100%" stop-color="#090C14"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="180" rx="18" fill="url(#exbg)"/>
+  <line x1="20" y1="146" x2="220" y2="146" stroke="rgba(255,255,255,0.16)" stroke-width="2" stroke-linecap="round"/>
+  
+    <g>
+      <animateTransform attributeName="transform" type="translate" values="0,0; 0,26; 0,0" dur="1.9s" repeatCount="indefinite"/>
+      <circle cx="120" cy="48" r="11" fill="#00E5FF"/>
+      <line x1="88" y1="64" x2="152" y2="64" stroke="#FF4D2E" stroke-width="5" stroke-linecap="round"/>
+      <rect x="78" y="52" width="10" height="24" rx="3" fill="#FFB800"/>
+      <rect x="152" y="52" width="10" height="24" rx="3" fill="#FFB800"/>
+      <line x1="120" y1="60" x2="120" y2="98" stroke="#E2E8F0" stroke-width="9" stroke-linecap="round"/>
+    </g>
+    <line x1="120" y1="102" x2="104" y2="144" stroke="#94A3B8" stroke-width="7" stroke-linecap="round"/>
+    <line x1="120" y1="102" x2="136" y2="144" stroke="#94A3B8" stroke-width="7" stroke-linecap="round"/>
+    
+  <rect x="12" y="10" width="64" height="20" rx="10" fill="rgba(255,77,46,0.22)" stroke="#FF4D2E" stroke-width="1"/>
+  <text x="44" y="23" font-family="Arial, sans-serif" font-weight="800" font-size="9" fill="#FF6B4A" text-anchor="middle">FORM DEMO</text>
+  <text x="120" y="167" font-family="Arial, sans-serif" font-weight="700" font-size="11" fill="rgba(255,255,255,0.8)" text-anchor="middle">SQUAT</text>
+</svg>
