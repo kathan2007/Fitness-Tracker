@@ -258,6 +258,7 @@ export function AppProvider({ children }) {
 
   const logoutUser = () => {
     localStorage.removeItem('ft_auth_token');
+    localStorage.removeItem('ft_refresh_token');
     localStorage.removeItem(STORAGE_KEY);
     dispatch({ type: 'LOGOUT' });
   };
@@ -284,8 +285,9 @@ export function AppProvider({ children }) {
     return saved;
   };
 
-  const removeFoodItem = (id) => {
+  const removeFoodItem = async (id) => {
     dispatch({ type: 'REMOVE_FOOD_LOG', payload: id });
+    await api.deleteFoodLog(id);
   };
 
   const drinkWater = async (deltaMl) => {

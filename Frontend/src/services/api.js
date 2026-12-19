@@ -1,4 +1,4 @@
-import { getFoodAssetPath } from '../assets/index.js';
+import { getExerciseGifPath, getFoodAssetPath } from '../assets/index.js';
 import {
   calculateNutritionTargets,
   EXERCISE_LIBRARY,
@@ -8,13 +8,12 @@ import {
 
 /**
  * Isolated Service Layer — the ONLY file in the frontend that owns API calls & mock data.
- * To connect the Django REST + PostgreSQL + Gemini 2.5 Flash backend later:
- * 1. Set VITE_USE_MOCK=false and VITE_API_BASE_URL=https://your-backend.com in .env
- * 2. No UI component or Context file needs to change.
+ * Connected to the Django REST + PostgreSQL + Gemini 2.5 Flash backend.
+ * Toggle VITE_USE_MOCK=true in .env to fall back to local mock mode.
  */
 
-const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
-const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== 'false';
+const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const USE_MOCK = import.meta.env?.VITE_USE_MOCK === 'true';
 
 const delay = (ms = 260) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -22,6 +21,7 @@ const DB_KEYS = {
   PROFILES: 'ft_mock_profiles_v1',
   DAILY_LOGS: 'ft_mock_daily_logs_v1',
   CUSTOM_PLANS: 'ft_mock_custom_plans_v1',
+  PROFILE_META_PREFIX: 'ft_profile_meta_',
 };
 
 function readStore(key, fallback = {}) {
@@ -37,7 +37,31 @@ function writeStore(key, data) {
   localStorage.setItem(key, JSON.stringify(data));
 }
 
-async function httpRequest(method, endpoint, body = null, isMultipart = false) {
+function getLocalDateStr() {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60000;
+  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+}
+
+async function refreshAccessToken() {
+  const refresh = localStorage.getItem('ft_refresh_token');
+  if (!refresh) return null;
+
+  const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh }),
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (data.access) {
+    localStorage.setItem('ft_auth_token', data.access);
+    return data.access;
+  }
+  return null;
+}
+
+async function httpRequest(method, endpoint, body = null, isMultipart = false, retryOn401 = true) {
   const token = localStorage.getItem('ft_auth_token');
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -49,11 +73,36 @@ async function httpRequest(method, endpoint, body = null, isMultipart = false) {
     body: body ? (isMultipart ? body : JSON.stringify(body)) : undefined,
   });
 
-  if (!res.ok) {
-    const msg = await res.text().catch(() => 'API error');
-    throw new Error(msg || `Request failed (${res.status})`);
+  if (res.status === 401 && retryOn401 && !endpoint.startsWith('/api/auth/')) {
+    const newAccess = await refreshAccessToken();
+    if (newAccess) {
+      return httpRequest(method, endpoint, body, isMultipart, false);
+    }
   }
-  return res.json();
+
+  if (res.status === 204) return null;
+
+  const text = await res.text().catch(() => '');
+  let parsed = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
+
+  if (!res.ok) {
+    const errMsg =
+      parsed?.error?.message ||
+      parsed?.detail ||
+      text ||
+      `Request failed (${res.status})`;
+    const err = new Error(errMsg);
+    err.status = res.status;
+    err.data = parsed;
+    throw err;
+  }
+
+  return parsed;
 }
 
 /**
@@ -122,14 +171,170 @@ function getDefaultDailyLog() {
   };
 }
 
-// 1. POST /api/auth/login/
-export async function login(userId) {
-  if (!USE_MOCK) return httpRequest('POST', '/api/auth/login/', { userId });
+const WEEKDAY_TO_DAY = {
+  0: 'Sunday',
+  1: 'Monday',
+  2: 'Tuesday',
+  3: 'Wednesday',
+  4: 'Thursday',
+  5: 'Friday',
+  6: 'Saturday',
+};
 
-  await delay(280);
+const DAY_TO_WEEKDAY = {
+  Sunday: 0,
+  Monday: 1,
+  Tuesday: 2,
+  Wednesday: 3,
+  Thursday: 4,
+  Friday: 5,
+  Saturday: 6,
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+function mapGoalToBackend(weightGoal) {
+  if (weightGoal === 'Weight Loss') return 'fat_loss';
+  if (weightGoal === 'Weight Gain') return 'muscle_gain';
+  return 'general';
+}
+
+function mapDietToBackend(dietPreference) {
+  if (dietPreference === 'Vegetarian') return 'veg';
+  if (dietPreference === 'Eggitarian') return 'eggetarian';
+  return 'non_veg';
+}
+
+function mapActivityToBackend(trainingFrequency) {
+  if (trainingFrequency === '2-3 days') return 'light';
+  if (trainingFrequency === '6 days') return 'active';
+  return 'moderate';
+}
+
+function mapDaysPerWeek(trainingFrequency) {
+  if (trainingFrequency === '2-3 days') return 3;
+  if (trainingFrequency === '6 days') return 6;
+  return 4;
+}
+
+function mapSplitToBackend(trainingFrequency) {
+  if (trainingFrequency === '2-3 days') return 'full_body';
+  if (trainingFrequency === '6 days') return 'ppl';
+  return 'upper_lower';
+}
+
+function guessExerciseGif(name = '') {
+  const lower = name.toLowerCase();
+  if (lower.includes('bench')) return getExerciseGifPath('bench-press');
+  if (lower.includes('incline')) return getExerciseGifPath('incline-press');
+  if (lower.includes('fly')) return getExerciseGifPath('chest-fly');
+  if (lower.includes('push-up') || lower.includes('pushup')) return getExerciseGifPath('push-up');
+  if (lower.includes('pulldown')) return getExerciseGifPath('lat-pulldown');
+  if (lower.includes('pull-up') || lower.includes('pullup')) return getExerciseGifPath('pull-up');
+  if (lower.includes('row')) return getExerciseGifPath('barbell-row');
+  if (lower.includes('overhead') || lower.includes('shoulder press')) return getExerciseGifPath('overhead-press');
+  if (lower.includes('lateral')) return getExerciseGifPath('lateral-raise');
+  if (lower.includes('curl')) return getExerciseGifPath('bicep-curl');
+  if (lower.includes('tricep') || lower.includes('pushdown')) return getExerciseGifPath('tricep-extension');
+  if (lower.includes('squat')) return getExerciseGifPath('squat');
+  if (lower.includes('leg press')) return getExerciseGifPath('leg-press');
+  if (lower.includes('deadlift')) return getExerciseGifPath('romanian-deadlift');
+  if (lower.includes('lunge')) return getExerciseGifPath('lunge');
+  if (lower.includes('calf')) return getExerciseGifPath('calf-raise');
+  if (lower.includes('plank')) return getExerciseGifPath('plank');
+  return getExerciseGifPath('crunch');
+}
+
+function mapBackendPlanToWeeklySplit(backendDays = [], completedExercisesByDay = {}) {
+  // Order Mon (1) .. Sat (6), Sun (0)
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const byWeekday = Object.fromEntries((backendDays || []).map((d) => [d.weekday, d]));
+
+  return order.map((wd) => {
+    const dayObj = byWeekday[wd] || { weekday: wd, is_rest_day: true, focus: 'Rest', planned_exercises: [], completed_exercises: [] };
+    const dayName = WEEKDAY_TO_DAY[wd];
+    const completedIdsFromBackend = (dayObj.completed_exercises || [])
+      .filter((c) => c.is_completed)
+      .map((c) => String(c.planned_exercise));
+    const completedIds = Array.from(
+      new Set([...(completedExercisesByDay[dayName] || []).map(String), ...completedIdsFromBackend])
+    );
+
+    return {
+      day: dayName,
+      weekday: wd,
+      isRestDay: Boolean(dayObj.is_rest_day),
+      title: dayObj.focus || (dayObj.is_rest_day ? 'Active Recovery & Mobility' : 'Training'),
+      exercises: (dayObj.planned_exercises || []).map((pe) => {
+        const ex = pe.exercise || {};
+        const peId = String(pe.id);
+        const isDone = completedIds.includes(peId);
+        const setsCount = Number(pe.sets) || 3;
+        return {
+          id: peId,
+          plannedExerciseId: pe.id,
+          exerciseId: ex.id,
+          name: ex.name || 'Exercise',
+          muscleGroup: ex.muscle_group ? ex.muscle_group.charAt(0).toUpperCase() + ex.muscle_group.slice(1) : 'Full Body',
+          level: ex.level ? ex.level.charAt(0).toUpperCase() + ex.level.slice(1) : 'Beginner',
+          gif: ex.form_media_url || guessExerciseGif(ex.name),
+          instructions: ex.is_compound ? 'Compound movement — brace core and control the eccentric.' : 'Isolation movement — focus on full range of motion.',
+          sets: setsCount,
+          reps: String(pe.reps || 10),
+          restSeconds: 60,
+          completedSets: Array(setsCount).fill(isDone),
+        };
+      }),
+    };
+  });
+}
+
+// 1. POST /api/auth/login (auto-signup on first login for seamless User ID flow)
+export async function login(userId) {
   const cleanId = String(userId || '').trim();
   if (!cleanId) throw new Error('User ID is required.');
 
+  if (!USE_MOCK) {
+    const email = `${cleanId.toLowerCase()}@fitanime.local`;
+    const password = `ft-${cleanId}-auth-key`;
+
+    let authData;
+    try {
+      authData = await httpRequest('POST', '/api/auth/login', { email, password }, false, false);
+    } catch (err) {
+      if (err.status === 401) {
+        await httpRequest('POST', '/api/auth/signup', { email, full_name: cleanId, password }, false, false);
+        authData = await httpRequest('POST', '/api/auth/login', { email, password }, false, false);
+      } else {
+        throw err;
+      }
+    }
+
+    localStorage.setItem('ft_auth_token', authData.access);
+    if (authData.refresh) localStorage.setItem('ft_refresh_token', authData.refresh);
+
+    const cachedMeta = readStore(`${DB_KEYS.PROFILE_META_PREFIX}${cleanId}`, null);
+    let onboardingComplete = false;
+    try {
+      await httpRequest('GET', '/api/dashboard/summary');
+      onboardingComplete = true;
+    } catch (err) {
+      if (err.status !== 404) throw err;
+    }
+
+    const profile = cachedMeta
+      ? { ...cachedMeta, userId: cleanId, onboardingComplete }
+      : { ...buildDefaultProfile(cleanId), onboardingComplete };
+
+    return { token: authData.access, profile };
+  }
+
+  await delay(280);
   const profiles = readStore(DB_KEYS.PROFILES);
   const token = `mock-token-${cleanId}-${Date.now()}`;
   localStorage.setItem('ft_auth_token', token);
@@ -140,9 +345,34 @@ export async function login(userId) {
   };
 }
 
-// 2. POST /api/profile/
+// 2. POST /api/onboarding
 export async function saveProfile(profile) {
-  if (!USE_MOCK) return httpRequest('POST', '/api/profile/', profile);
+  if (!USE_MOCK) {
+    const localTargets = calculateNutritionTargets(profile);
+    const payload = {
+      age: Number(profile.age) || 25,
+      gender: ['male', 'female', 'other'].includes(profile.gender) ? profile.gender : 'male',
+      height_cm: Number(profile.heightCm) || 175,
+      weight_kg: Number(profile.weightKg) || 72,
+      target_weight_kg: Number(profile.targetWeightKg) || Number(profile.weightKg) || 70,
+      activity_level: mapActivityToBackend(profile.trainingFrequency),
+      character_id: profile.heroId || 'goku',
+      fitness_goal: mapGoalToBackend(profile.weightGoal),
+      diet_preference: mapDietToBackend(profile.dietPreference),
+      workout_level: (profile.experienceLevel || 'Beginner').toLowerCase(),
+      workout_split: mapSplitToBackend(profile.trainingFrequency),
+      days_per_week: mapDaysPerWeek(profile.trainingFrequency),
+      water_goal_glasses: Math.max(4, Math.round((localTargets.waterTargetMl || 2500) / 250)),
+      water_reminder_interval_minutes: 60,
+      sound_alert_enabled: true,
+      step_goal: 10000,
+    };
+
+    await httpRequest('POST', '/api/onboarding', payload);
+    const completedProfile = { ...profile, onboardingComplete: true };
+    writeStore(`${DB_KEYS.PROFILE_META_PREFIX}${completedProfile.userId}`, completedProfile);
+    return completedProfile;
+  }
 
   await delay(500);
   const completedProfile = { ...profile, onboardingComplete: true };
@@ -160,16 +390,36 @@ export async function saveProfile(profile) {
 
 // 3. GET /api/profile/
 export async function getProfile(userId) {
-  if (!USE_MOCK) return httpRequest('GET', `/api/profile/?userId=${encodeURIComponent(userId)}`);
+  if (!USE_MOCK) {
+    return readStore(`${DB_KEYS.PROFILE_META_PREFIX}${userId}`, null);
+  }
 
   await delay(180);
   const profiles = readStore(DB_KEYS.PROFILES);
   return profiles[userId] || null;
 }
 
-// 4. GET /api/plan/
+// 4. GET /api/workouts & /api/dashboard/summary
 export async function getPlan(profile, completedExercisesByDay = {}) {
-  if (!USE_MOCK) return httpRequest('GET', `/api/plan/?userId=${encodeURIComponent(profile.userId)}`);
+  if (!USE_MOCK) {
+    const [workouts, summary] = await Promise.all([
+      httpRequest('GET', '/api/workouts'),
+      httpRequest('GET', '/api/dashboard/summary'),
+    ]);
+
+    const localTargets = calculateNutritionTargets(profile);
+    const targets = {
+      ...localTargets,
+      calorieTarget: Math.round(summary?.calories?.calorie_target || localTargets.calorieTarget),
+      proteinG: Math.round(summary?.macros?.protein_target_g || localTargets.proteinG),
+      carbsG: Math.round(summary?.macros?.carbs_target_g || localTargets.carbsG),
+      fatG: Math.round(summary?.macros?.fats_target_g || localTargets.fatG),
+      waterTargetMl: (summary?.water_goal_glasses || 8) * 250,
+    };
+
+    const weeklySplit = mapBackendPlanToWeeklySplit(workouts, completedExercisesByDay);
+    return { targets, weeklySplit };
+  }
 
   await delay(200);
   const targets = calculateNutritionTargets(profile);
@@ -191,9 +441,27 @@ export async function getPlan(profile, completedExercisesByDay = {}) {
   return { targets, weeklySplit };
 }
 
-// PUT /api/plan/workout/ (used when user swaps an exercise or edits sets/reps)
+// PUT /api/workouts/{weekday}
 export async function updateWorkoutPlan(userId, weeklySplit) {
-  if (!USE_MOCK) return httpRequest('PUT', '/api/plan/workout/', { userId, weeklySplit });
+  if (!USE_MOCK) {
+    const activeDays = (weeklySplit || []).filter((d) => !d.isRestDay);
+    await Promise.all(
+      activeDays.map((dayObj) => {
+        const weekday = dayObj.weekday ?? DAY_TO_WEEKDAY[dayObj.day];
+        if (weekday === undefined) return Promise.resolve();
+        const exercises = (dayObj.exercises || [])
+          .filter((ex) => ex.exerciseId || Number.isInteger(Number(ex.id)))
+          .map((ex, idx) => ({
+            exercise_id: Number(ex.exerciseId || ex.id),
+            sets: Number(ex.sets) || 3,
+            reps: parseInt(String(ex.reps || '10'), 10) || 10,
+            order: idx + 1,
+          }));
+        return httpRequest('PUT', `/api/workouts/${weekday}`, { exercises });
+      })
+    );
+    return weeklySplit;
+  }
 
   await delay(150);
   const customPlans = readStore(DB_KEYS.CUSTOM_PLANS);
@@ -202,27 +470,53 @@ export async function updateWorkoutPlan(userId, weeklySplit) {
   return weeklySplit;
 }
 
-// GET /api/exercises/
+// GET /api/exercises
 export async function getExerciseLibrary() {
-  if (!USE_MOCK) return httpRequest('GET', '/api/exercises/');
+  if (!USE_MOCK) {
+    const items = await httpRequest('GET', '/api/exercises');
+    return (items || []).map((ex) => ({
+      id: ex.id,
+      exerciseId: ex.id,
+      name: ex.name,
+      muscleGroup: ex.muscle_group ? ex.muscle_group.charAt(0).toUpperCase() + ex.muscle_group.slice(1) : 'Full Body',
+      level: ex.level ? ex.level.charAt(0).toUpperCase() + ex.level.slice(1) : 'Beginner',
+      location: 'both',
+      isPrimary: Boolean(ex.is_compound),
+      gif: ex.form_media_url || guessExerciseGif(ex.name),
+      instructions: ex.equipment ? `Equipment: ${ex.equipment}` : 'Control the movement with steady tempo.',
+    }));
+  }
   await delay(100);
   return EXERCISE_LIBRARY;
 }
 
-// 5. GET /api/foods/
+// 5. Food catalog filtered by diet preference
 export async function getFoods(dietPreference = 'Both') {
-  if (!USE_MOCK) return httpRequest('GET', `/api/foods/?diet=${encodeURIComponent(dietPreference)}`);
+  if (!USE_MOCK) {
+    return filterFoodsByDiet(FOOD_DATABASE, dietPreference);
+  }
 
   await delay(180);
   return filterFoodsByDiet(FOOD_DATABASE, dietPreference);
 }
 
-// 6. POST /api/food/analyze/ (Gemini 2.5 Flash food photo analysis in backend)
+// 6. POST /api/food/analyze (Gemini 2.5 Flash food photo analysis in backend)
 export async function analyzeFoodPhoto(file) {
   if (!USE_MOCK) {
     const fd = new FormData();
     fd.append('image', file);
-    return httpRequest('POST', '/api/food/analyze/', fd, true);
+    const data = await httpRequest('POST', '/api/food/analyze', fd, true);
+    return {
+      name: data.name,
+      weight_g: data.weight_g,
+      calories: Math.round(data.calories || 0),
+      protein: Math.round(data.protein || 0),
+      carbs: Math.round(data.carbs || 0),
+      fat: Math.round(data.fats ?? data.fat ?? 0),
+      fiber: Math.round(data.fiber || 0),
+      confidence: data.confidence ?? 0.9,
+      items: data.items || [],
+    };
   }
 
   await delay(1100);
@@ -245,9 +539,35 @@ export async function analyzeFoodPhoto(file) {
   return presets[idx];
 }
 
-// 7. POST /api/food/log/
+// 7. POST /api/diary
 export async function saveFoodLog(userId, foodEntry) {
-  if (!USE_MOCK) return httpRequest('POST', '/api/food/log/', { userId, ...foodEntry });
+  if (!USE_MOCK) {
+    const mealMap = {
+      breakfast: 'breakfast',
+      lunch: 'lunch',
+      dinner: 'dinner',
+      snack: 'snack',
+    };
+    const mealType = mealMap[(foodEntry.mealSlot || 'snack').toLowerCase()] || 'snack';
+    const created = await httpRequest('POST', '/api/diary', {
+      name: foodEntry.name,
+      serving_description: foodEntry.serving || '',
+      weight_g: Number(foodEntry.weight_g) || 200,
+      calories: Number(foodEntry.calories) || 0,
+      protein_g: Number(foodEntry.protein) || 0,
+      carbs_g: Number(foodEntry.carbs) || 0,
+      fats_g: Number(foodEntry.fat ?? foodEntry.fats) || 0,
+      fiber_g: Number(foodEntry.fiber) || 0,
+      meal_type: mealType,
+      source: foodEntry.source === 'ai_vision' ? 'ai_vision' : 'manual',
+      date: getLocalDateStr(),
+    });
+    return {
+      ...foodEntry,
+      id: created.id,
+      loggedAt: created.consumed_at || new Date().toISOString(),
+    };
+  }
 
   await delay(160);
   const logs = readStore(DB_KEYS.DAILY_LOGS);
@@ -266,18 +586,69 @@ export async function saveFoodLog(userId, foodEntry) {
   return savedItem;
 }
 
-// 8. GET /api/daily-log/
+export async function deleteFoodLog(id) {
+  if (!USE_MOCK && id) {
+    return httpRequest('DELETE', `/api/diary/${id}`);
+  }
+  return null;
+}
+
+// 8. GET /api/diary + /api/dashboard/summary + /api/workouts
 export async function getDailyLog(userId) {
-  if (!USE_MOCK) return httpRequest('GET', `/api/daily-log/?userId=${encodeURIComponent(userId)}`);
+  if (!USE_MOCK) {
+    const today = getLocalDateStr();
+    const [diary, summary, workouts] = await Promise.all([
+      httpRequest('GET', `/api/diary?date=${today}`),
+      httpRequest('GET', '/api/dashboard/summary'),
+      httpRequest('GET', '/api/workouts'),
+    ]);
+
+    const completedExercisesByDay = {};
+    for (const dayObj of workouts || []) {
+      const dayName = WEEKDAY_TO_DAY[dayObj.weekday];
+      completedExercisesByDay[dayName] = (dayObj.completed_exercises || [])
+        .filter((c) => c.is_completed)
+        .map((c) => String(c.planned_exercise));
+    }
+
+    const foods = (diary?.items || []).map((item) => ({
+      id: item.id,
+      name: item.name,
+      serving: item.serving_description || `${item.weight_g}g`,
+      mealSlot: item.meal_type ? item.meal_type.charAt(0).toUpperCase() + item.meal_type.slice(1) : 'Snack',
+      calories: Math.round(item.calories || 0),
+      protein: Math.round(item.protein_g || 0),
+      carbs: Math.round(item.carbs_g || 0),
+      fat: Math.round(item.fats_g || 0),
+      fiber: Math.round(item.fiber_g || 0),
+      loggedAt: item.consumed_at,
+    }));
+
+    return {
+      date: diary?.date || today,
+      foods,
+      waterMl: (summary?.water_glasses || 0) * 250,
+      steps: summary?.steps || 0,
+      completedExercisesByDay,
+    };
+  }
 
   await delay(160);
   const logs = readStore(DB_KEYS.DAILY_LOGS);
   return logs[userId] || getDefaultDailyLog();
 }
 
-// 9. POST /api/water/
+// 9. POST /api/hydration
 export async function updateWater(userId, waterMl) {
-  if (!USE_MOCK) return httpRequest('POST', '/api/water/', { userId, waterMl });
+  if (!USE_MOCK) {
+    const glasses = Math.max(0, Math.round(Number(waterMl || 0) / 250));
+    const res = await httpRequest('POST', '/api/hydration', {
+      glasses,
+      mode: 'set',
+      date: getLocalDateStr(),
+    });
+    return { waterMl: (res?.water_glasses ?? glasses) * 250 };
+  }
 
   await delay(100);
   const logs = readStore(DB_KEYS.DAILY_LOGS);
@@ -287,9 +658,16 @@ export async function updateWater(userId, waterMl) {
   return { waterMl: logs[userId].waterMl };
 }
 
-// 10. POST /api/steps/
+// 10. POST /api/steps/sync
 export async function updateSteps(userId, steps) {
-  if (!USE_MOCK) return httpRequest('POST', '/api/steps/', { userId, steps });
+  if (!USE_MOCK) {
+    const res = await httpRequest('POST', '/api/steps/sync', {
+      steps: Math.max(0, Math.round(Number(steps || 0))),
+      mode: 'total',
+      date: getLocalDateStr(),
+    });
+    return { steps: res?.steps ?? steps };
+  }
 
   await delay(100);
   const logs = readStore(DB_KEYS.DAILY_LOGS);
@@ -299,10 +677,13 @@ export async function updateSteps(userId, steps) {
   return { steps: logs[userId].steps };
 }
 
-// 11. POST /api/workouts/toggle/
+// 11. POST /api/workouts/{weekday}/complete
 export async function toggleExercise(userId, day, exerciseId, completed) {
   if (!USE_MOCK) {
-    return httpRequest('POST', '/api/workouts/toggle/', { userId, day, exerciseId, completed });
+    const weekday = DAY_TO_WEEKDAY[day] ?? new Date().getDay();
+    return httpRequest('POST', `/api/workouts/${weekday}/complete`, {
+      planned_exercise_id: Number(exerciseId),
+    });
   }
 
   await delay(120);
@@ -323,10 +704,49 @@ export async function toggleExercise(userId, day, exerciseId, completed) {
   return { day, exerciseId, completed };
 }
 
-// 12. GET /api/reports/weekly/
+// 12. GET /api/analytics/weekly
 export async function getWeeklyReport(profile, dailyLog, weeklySplit) {
   if (!USE_MOCK) {
-    return httpRequest('GET', `/api/reports/weekly/?userId=${encodeURIComponent(profile.userId)}`);
+    const data = await httpRequest('GET', '/api/analytics/weekly');
+    const targets = calculateNutritionTargets(profile);
+    const scheduledDays = (weeklySplit || []).filter((d) => !d.isRestDay);
+    const days = data?.days || [];
+    const summary = data?.summary || {};
+
+    const history = days.map((d) => {
+      const dt = new Date(`${d.date}T00:00:00`);
+      const dayLabel = dt.toLocaleDateString('en-US', { weekday: 'short' });
+      return {
+        day: dayLabel,
+        caloriesConsumed: Math.round(d.calories_consumed || 0),
+        calorieTarget: Math.round(d.calorie_target || targets.calorieTarget),
+        waterMl: Number(dailyLog?.waterMl) || 0,
+        waterTargetMl: targets.waterTargetMl,
+        steps: d.steps || 0,
+        workoutDone: false,
+        workoutCount: 0,
+        weightKg: d.weight_kg ?? profile.weightKg,
+      };
+    });
+
+    const avgSteps = history.length
+      ? Math.round(history.reduce((s, d) => s + d.steps, 0) / history.length)
+      : 0;
+
+    return {
+      workoutsCompleted: summary.workout_streak || 0,
+      workoutsScheduled: scheduledDays.length,
+      dietAdherencePct: Math.round(summary.adherence_percent || 0),
+      avgCalories: Math.round(summary.avg_calories || 0),
+      calorieTarget: Math.round(days[0]?.calorie_target || targets.calorieTarget),
+      avgWaterMl: Number(dailyLog?.waterMl) || 0,
+      waterTargetMl: targets.waterTargetMl,
+      avgSteps,
+      startWeightKg: Number(profile.weightKg),
+      currentWeightKg: Number(profile.weightKg),
+      weightChangeKg: summary.weight_change ?? 0,
+      history,
+    };
   }
 
   await delay(260);
@@ -425,10 +845,10 @@ export async function getWeeklyReport(profile, dailyLog, weeklySplit) {
   };
 }
 
-// 13. PUT /api/account/
+// 13. PUT /api/account/ -> re-runs onboarding with updated profile
 export async function updateAccount(previousUserId, updatedProfile) {
   if (!USE_MOCK) {
-    return httpRequest('PUT', '/api/account/', { previousUserId, profile: updatedProfile });
+    return saveProfile(updatedProfile);
   }
 
   await delay(300);

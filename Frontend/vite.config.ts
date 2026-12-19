@@ -10,7 +10,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'favicon.svg'],
       manifest: {
-        name: 'Fitness Tracker — AI Fitness PWA',
+        name: 'Fitness Tracker',
         short_name: 'Fitness Tracker',
         description: 'AI-powered fitness, workout, and nutrition tracking PWA with hero themes.',
         theme_color: '#0F172A',

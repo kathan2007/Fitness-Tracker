@@ -62,8 +62,33 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # ── Database ──────────────────────────────────────────────────────────────────
+from urllib.parse import parse_qs, unquote, urlparse
+
+DATABASE_URL = config("DATABASE_URL", default="").strip()
 DB_ENGINE = config("DB_ENGINE", default="django.db.backends.postgresql")
-if "sqlite" in DB_ENGINE:
+
+if DATABASE_URL:
+    _parsed = urlparse(DATABASE_URL)
+    _query = parse_qs(_parsed.query)
+    _options = {}
+    if "sslmode" in _query:
+        _options["sslmode"] = _query["sslmode"][0]
+    elif (_parsed.hostname or "").endswith(".neon.tech"):
+        _options["sslmode"] = "require"
+
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": _parsed.path.lstrip("/"),
+            "USER": unquote(_parsed.username or ""),
+            "PASSWORD": unquote(_parsed.password or ""),
+            "HOST": _parsed.hostname or "localhost",
+            "PORT": str(_parsed.port or 5432),
+            "CONN_MAX_AGE": 60,
+            **({"OPTIONS": _options} if _options else {}),
+        }
+    }
+elif "sqlite" in DB_ENGINE:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -141,7 +166,7 @@ CORS_ALLOW_CREDENTIALS = True
 
 # ── DRF Spectacular (OpenAPI) ─────────────────────────────────────────────────
 SPECTACULAR_SETTINGS = {
-    "TITLE": "GYM Fitness API",
+    "TITLE": "Fitness Tracker API",
     "DESCRIPTION": "AI-powered fitness and diet tracking backend.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
