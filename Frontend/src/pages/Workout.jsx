@@ -216,7 +216,9 @@ export default function WorkoutPage() {
   if (!weeklySplit.length) {
     return (
       <div className="glass-3d p-10 text-center space-y-4">
-        <p className="text-slate-300">No workout split loaded yet.</p>
+        <p className="text-slate-300">
+          {state.planError ? `Could not load workout plan: ${state.planError}` : 'No workout split loaded yet.'}
+        </p>
         <button type="button" onClick={() => refreshAllPlans(profile)} className="btn-3d text-sm">
           <RefreshCw className="h-4 w-4" />
           <span>Reload Plan</span>

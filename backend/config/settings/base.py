@@ -204,6 +204,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 GEMINI_API_KEY = config("GEMINI_API_KEY", default="")
 GEMINI_MOCK = config("GEMINI_MOCK", default=False, cast=bool)
 
+# ── WorkoutX (Exercise GIF API) ───────────────────────────────────────────────
+WORKOUTX_API_KEY = config("WORKOUTX_API_KEY", default="")
+
 # ── Steps constant ────────────────────────────────────────────────────────────
 STEPS_KCAL_PER_STEP = config("STEPS_KCAL_PER_STEP", default=0.04, cast=float)
 

@@ -402,10 +402,14 @@ export async function getProfile(userId) {
 // 4. GET /api/workouts & /api/dashboard/summary
 export async function getPlan(profile, completedExercisesByDay = {}) {
   if (!USE_MOCK) {
-    const [workouts, summary] = await Promise.all([
+    let [workouts, summary] = await Promise.all([
       httpRequest('GET', '/api/workouts'),
       httpRequest('GET', '/api/dashboard/summary'),
     ]);
+
+    if (!Array.isArray(workouts) || workouts.length === 0) {
+      workouts = await httpRequest('POST', '/api/workouts/regenerate');
+    }
 
     const localTargets = calculateNutritionTargets(profile);
     const targets = {

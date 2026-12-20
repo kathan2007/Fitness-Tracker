@@ -43,9 +43,22 @@ class OnboardingSerializer(serializers.ModelSerializer):
 # ── Exercise Library ──────────────────────────────────────────────────────────
 
 class ExerciseLibrarySerializer(serializers.ModelSerializer):
+    form_media_url = serializers.SerializerMethodField()
+
     class Meta:
         model = ExerciseLibrary
         fields = "__all__"
+
+    def get_form_media_url(self, obj) -> str:
+        from django.conf import settings
+
+        if obj.form_media_url and "workoutxapp.com" not in obj.form_media_url:
+            return obj.form_media_url
+        if getattr(settings, "WORKOUTX_API_KEY", ""):
+            request = self.context.get("request")
+            path = f"/api/exercises/{obj.id}/gif"
+            return request.build_absolute_uri(path) if request else path
+        return obj.form_media_url or ""
 
 
 # ── Planned Exercise ──────────────────────────────────────────────────────────

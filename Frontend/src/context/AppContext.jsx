@@ -240,6 +240,13 @@ export function AppProvider({ children }) {
         },
       });
     } catch (err) {
+      if (err?.status === 401) {
+        localStorage.removeItem('ft_auth_token');
+        localStorage.removeItem('ft_refresh_token');
+        localStorage.removeItem(STORAGE_KEY);
+        dispatch({ type: 'LOGOUT' });
+        return;
+      }
       dispatch({ type: 'SET_PLAN_ERROR', payload: err?.message || 'Failed to load fitness plan.' });
     }
   }, []);

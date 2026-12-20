@@ -2,7 +2,7 @@ from django.urls import path
 from .views import (
     OnboardingView, DashboardSummaryView,
     WorkoutListView, WorkoutDayUpdateView, WorkoutCompleteView, WorkoutRegenerateView,
-    ExerciseLibraryListView,
+    ExerciseLibraryListView, ExerciseGifProxyView,
     FoodAnalyzeView,
     DiaryListCreateView, DiaryItemDetailView,
     HydrationView, StepSyncView,
@@ -24,6 +24,7 @@ urlpatterns = [
 
     # Exercise Library
     path("exercises", ExerciseLibraryListView.as_view(), name="exercise-list"),
+    path("exercises/<int:pk>/gif", ExerciseGifProxyView.as_view(), name="exercise-gif"),
 
     # Food Vision
     path("food/analyze", FoodAnalyzeView.as_view(), name="food-analyze"),

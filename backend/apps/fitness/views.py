@@ -25,6 +25,7 @@ import logging
 from datetime import timedelta
 
 from django.db import transaction
+from django.http import HttpResponse
 from django.utils import timezone
 from PIL import Image as PilImage
 from rest_framework import generics, status, permissions, serializers
@@ -382,6 +383,48 @@ class ExerciseLibraryListView(generics.ListAPIView):
         if level:
             qs = qs.filter(level=level)
         return qs
+
+
+@extend_schema(tags=["exercises"], responses={200: OpenApiResponse(description="Exercise demonstration GIF.")})
+class ExerciseGifProxyView(APIView):
+    """GET /api/exercises/{id}/gif - proxy WorkoutX exercise demonstration GIF."""
+
+    permission_classes = [permissions.AllowAny]
+    serializer_class = ExerciseLibrarySerializer
+
+    def get(self, request, pk: int):
+        from .services.workoutx import fetch_exercise_gif_bytes, fetch_exercise_gif_url
+
+        try:
+            ex = ExerciseLibrary.objects.get(pk=pk)
+        except ExerciseLibrary.DoesNotExist:
+            from rest_framework.exceptions import NotFound
+            raise NotFound("Exercise not found.")
+
+        gif_url = ex.form_media_url
+        if not gif_url:
+            gif_url = fetch_exercise_gif_url(ex.name) or ""
+            if gif_url:
+                ex.form_media_url = gif_url
+                ex.save(update_fields=["form_media_url"])
+
+        if not gif_url:
+            return Response(
+                {"error": {"code": "not_found", "message": "Exercise GIF not available.", "fields": {}}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        fetched = fetch_exercise_gif_bytes(gif_url)
+        if not fetched:
+            return Response(
+                {"error": {"code": "service_unavailable", "message": "Unable to fetch exercise GIF.", "fields": {}}},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        content, content_type = fetched
+        resp = HttpResponse(content, content_type=content_type)
+        resp["Cache-Control"] = "public, max-age=86400"
+        return resp
 
 
 # -- Food Vision ---------------------------------------------------------------
