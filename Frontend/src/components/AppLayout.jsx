@@ -52,10 +52,10 @@ export default function AppLayout() {
         {/* Brand */}
         <div className="flex items-center gap-3 mb-6">
           <div
-            className="w-11 h-11 rounded-xl glass-3d flex items-center justify-center"
+            className="w-11 h-11 rounded-xl glass-3d flex items-center justify-center overflow-hidden"
             style={{ borderColor: hero.accent, boxShadow: `0 8px 20px -6px ${hero.glow}` }}
           >
-            <Dumbbell className="h-5 w-5" style={{ color: hero.accent }} />
+            <img src="/logo.png" alt="Fitness Tracker" className="w-full h-full object-cover" />
           </div>
           <div>
             <span className="font-heading text-2xl tracking-wider text-white block leading-none">

@@ -17,6 +17,7 @@ import { getExerciseLibrary } from '@/services/api';
 import { getWorkoutPrescription } from '@/services/calc';
 import { TiltCard } from '@/components/TiltCard';
 import { ConfettiBurst } from '@/components/ConfettiBurst';
+import { ExerciseGif } from '@/components/ExerciseGif';
 
 function getTodayName() {
   const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -435,11 +436,7 @@ export default function WorkoutPage() {
                     <div className="flex flex-col md:flex-row gap-5 items-stretch md:items-center">
                       {/* Exercise Animated GIF beside card */}
                       <div className="w-full md:w-48 h-36 rounded-xl overflow-hidden recessed-3d shrink-0 border border-white/10 relative">
-                        <img
-                          src={ex.gif}
-                          alt={`${ex.name} form animation`}
-                          className="w-full h-full object-cover"
-                        />
+                        <ExerciseGif name={ex.name} fallbackUrl={ex.gif} />
                         <span className="absolute top-2 left-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-950/80 text-white border border-white/10">
                           Form GIF
                         </span>
@@ -534,6 +531,10 @@ export default function WorkoutPage() {
         onClose={() => setEditingTarget(null)}
         onSave={handleSaveExerciseEdit}
       />
+
+      <p className="text-center text-xs text-slate-500 pt-2">
+        Exercise GIFs by AscendAPI
+      </p>
     </div>
   );
 }
