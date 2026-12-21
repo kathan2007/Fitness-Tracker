@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Dumbbell, ArrowRight, UserCheck, ShieldCheck, Sparkles } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { warmupBackend } from '@/services/api';
 import { ParallaxBackground } from '@/components/ParallaxBackground';
 import { TiltCard } from '@/components/TiltCard';
 
@@ -13,6 +14,10 @@ export default function LoginPage() {
   const [userId, setUserId] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    warmupBackend();
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

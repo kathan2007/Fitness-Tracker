@@ -294,6 +294,11 @@ function mapBackendPlanToWeeklySplit(backendDays = [], completedExercisesByDay =
   });
 }
 
+export function warmupBackend() {
+  if (USE_MOCK) return;
+  fetch(`${API_BASE_URL}/api/schema/`, { method: 'GET' }).catch(() => {});
+}
+
 // 1. POST /api/auth/login (auto-signup on first login for seamless User ID flow)
 export async function login(userId) {
   const cleanId = String(userId || '').trim();
@@ -308,8 +313,7 @@ export async function login(userId) {
       authData = await httpRequest('POST', '/api/auth/login', { email, password }, false, false);
     } catch (err) {
       if (err.status === 401) {
-        await httpRequest('POST', '/api/auth/signup', { email, full_name: cleanId, password }, false, false);
-        authData = await httpRequest('POST', '/api/auth/login', { email, password }, false, false);
+        authData = await httpRequest('POST', '/api/auth/signup', { email, full_name: cleanId, password }, false, false);
       } else {
         throw err;
       }
@@ -319,12 +323,14 @@ export async function login(userId) {
     if (authData.refresh) localStorage.setItem('ft_refresh_token', authData.refresh);
 
     const cachedMeta = readStore(`${DB_KEYS.PROFILE_META_PREFIX}${cleanId}`, null);
-    let onboardingComplete = false;
-    try {
-      await httpRequest('GET', '/api/dashboard/summary');
-      onboardingComplete = true;
-    } catch (err) {
-      if (err.status !== 404) throw err;
+    let onboardingComplete = Boolean(authData.has_profile);
+    if (authData.has_profile === undefined) {
+      try {
+        await httpRequest('GET', '/api/dashboard/summary');
+        onboardingComplete = true;
+      } catch (err) {
+        if (err.status !== 404) throw err;
+      }
     }
 
     const profile = cachedMeta
@@ -443,6 +449,73 @@ export async function getPlan(profile, completedExercisesByDay = {}) {
     : generateWeeklySplit(profile, completedExercisesByDay);
 
   return { targets, weeklySplit };
+}
+
+// Combined hydration helper so AppContext makes 3 parallel requests instead of 5
+export async function getInitialAppData(profile) {
+  if (USE_MOCK) {
+    const dailyLog = await getDailyLog(profile.userId);
+    const [planRes, foods] = await Promise.all([
+      getPlan(profile, dailyLog.completedExercisesByDay || {}),
+      getFoods(profile.dietPreference),
+    ]);
+    return { ...planRes, foods, dailyLog };
+  }
+
+  const today = getLocalDateStr();
+  let [diary, summary, workouts] = await Promise.all([
+    httpRequest('GET', `/api/diary?date=${today}`),
+    httpRequest('GET', '/api/dashboard/summary'),
+    httpRequest('GET', '/api/workouts'),
+  ]);
+
+  if (!Array.isArray(workouts) || workouts.length === 0) {
+    workouts = await httpRequest('POST', '/api/workouts/regenerate');
+  }
+
+  const completedExercisesByDay = {};
+  for (const dayObj of workouts || []) {
+    const dayName = WEEKDAY_TO_DAY[dayObj.weekday];
+    completedExercisesByDay[dayName] = (dayObj.completed_exercises || [])
+      .filter((c) => c.is_completed)
+      .map((c) => String(c.planned_exercise));
+  }
+
+  const foodsLog = (diary?.items || []).map((item) => ({
+    id: item.id,
+    name: item.name,
+    serving: item.serving_description || `${item.weight_g}g`,
+    mealSlot: item.meal_type ? item.meal_type.charAt(0).toUpperCase() + item.meal_type.slice(1) : 'Snack',
+    calories: Math.round(item.calories || 0),
+    protein: Math.round(item.protein_g || 0),
+    carbs: Math.round(item.carbs_g || 0),
+    fat: Math.round(item.fats_g || 0),
+    fiber: Math.round(item.fiber_g || 0),
+    loggedAt: item.consumed_at,
+  }));
+
+  const dailyLog = {
+    date: diary?.date || today,
+    foods: foodsLog,
+    waterMl: (summary?.water_glasses || 0) * 250,
+    steps: summary?.steps || 0,
+    completedExercisesByDay,
+  };
+
+  const localTargets = calculateNutritionTargets(profile);
+  const targets = {
+    ...localTargets,
+    calorieTarget: Math.round(summary?.calories?.calorie_target || localTargets.calorieTarget),
+    proteinG: Math.round(summary?.macros?.protein_target_g || localTargets.proteinG),
+    carbsG: Math.round(summary?.macros?.carbs_target_g || localTargets.carbsG),
+    fatG: Math.round(summary?.macros?.fats_target_g || localTargets.fatG),
+    waterTargetMl: (summary?.water_goal_glasses || 8) * 250,
+  };
+
+  const weeklySplit = mapBackendPlanToWeeklySplit(workouts, completedExercisesByDay);
+  const foods = filterFoodsByDiet(FOOD_DATABASE, profile.dietPreference);
+
+  return { targets, weeklySplit, foods, dailyLog };
 }
 
 // PUT /api/workouts/{weekday}

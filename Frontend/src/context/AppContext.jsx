@@ -224,20 +224,11 @@ export function AppProvider({ children }) {
     if (!profileToLoad || !profileToLoad.onboardingComplete) return;
     dispatch({ type: 'SET_PLAN_LOADING', payload: true });
     try {
-      const dailyLog = await api.getDailyLog(profileToLoad.userId);
-      const [planRes, foods] = await Promise.all([
-        api.getPlan(profileToLoad, dailyLog.completedExercisesByDay || {}),
-        api.getFoods(profileToLoad.dietPreference),
-      ]);
+      const hydrated = await api.getInitialAppData(profileToLoad);
 
       dispatch({
         type: 'SET_HYDRATED_DATA',
-        payload: {
-          targets: planRes.targets,
-          weeklySplit: planRes.weeklySplit,
-          foods,
-          dailyLog,
-        },
+        payload: hydrated,
       });
     } catch (err) {
       if (err?.status === 401) {

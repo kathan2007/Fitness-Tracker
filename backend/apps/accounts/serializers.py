@@ -24,9 +24,10 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
-    """Add user fields to the login response."""
+    """Add user fields and onboarding status to the login response."""
 
     def validate(self, attrs):
         data = super().validate(attrs)
         data["user"] = UserSerializer(self.user).data
+        data["has_profile"] = hasattr(self.user, "profile")
         return data

@@ -30,9 +30,9 @@ const STEP_META = [
 ];
 
 const slideVariants = {
-  enter: (dir) => ({ x: dir > 0 ? 55 : -55, opacity: 0, rotateY: dir > 0 ? 6 : -6 }),
-  center: { x: 0, opacity: 1, rotateY: 0 },
-  exit: (dir) => ({ x: dir > 0 ? -55 : 55, opacity: 0, rotateY: dir > 0 ? -6 : 6 }),
+  enter: (dir) => ({ x: dir > 0 ? 40 : -40, opacity: 0 }),
+  center: { x: 0, opacity: 1 },
+  exit: (dir) => ({ x: dir > 0 ? -40 : 40, opacity: 0 }),
 };
 
 export default function OnboardingPage() {
@@ -214,7 +214,7 @@ export default function OnboardingPage() {
       </div>
 
       {/* Main Step Card */}
-      <div className="w-full max-w-4xl glass-3d p-6 sm:p-8" style={{ perspective: '1100px' }}>
+      <div className="w-full max-w-4xl glass-3d p-6 sm:p-8" style={{ transformStyle: 'flat' }}>
         <div className="mb-6">
           <h1 className="font-heading text-3xl sm:text-4xl text-white">{meta.title}</h1>
           <p className="text-sm text-slate-300 mt-1">{meta.subtitle}</p>
@@ -243,7 +243,7 @@ export default function OnboardingPage() {
                     min={13}
                     max={100}
                     value={profile.age ?? ''}
-                    onChange={(e) => updateDraft({ age: Number(e.target.value) })}
+                    onChange={(e) => updateDraft({ age: e.target.value === '' ? '' : Number(e.target.value) })}
                     className="input-3d font-heading text-2xl"
                   />
                 </div>
@@ -274,7 +274,7 @@ export default function OnboardingPage() {
                     min={110}
                     max={240}
                     value={profile.heightCm ?? ''}
-                    onChange={(e) => updateDraft({ heightCm: Number(e.target.value) })}
+                    onChange={(e) => updateDraft({ heightCm: e.target.value === '' ? '' : Number(e.target.value) })}
                     className="input-3d font-heading text-2xl"
                   />
                 </div>
@@ -290,7 +290,7 @@ export default function OnboardingPage() {
                     max={250}
                     step={0.5}
                     value={profile.weightKg ?? ''}
-                    onChange={(e) => updateDraft({ weightKg: Number(e.target.value) })}
+                    onChange={(e) => updateDraft({ weightKg: e.target.value === '' ? '' : Number(e.target.value) })}
                     className="input-3d font-heading text-2xl"
                   />
                 </div>
@@ -306,7 +306,7 @@ export default function OnboardingPage() {
                     max={250}
                     step={0.5}
                     value={profile.targetWeightKg ?? ''}
-                    onChange={(e) => updateDraft({ targetWeightKg: Number(e.target.value) })}
+                    onChange={(e) => updateDraft({ targetWeightKg: e.target.value === '' ? '' : Number(e.target.value) })}
                     className="input-3d font-heading text-2xl"
                   />
                 </div>
@@ -537,7 +537,7 @@ export default function OnboardingPage() {
           </div>
         )}
 
-        <div className="mt-8 pt-6 border-t border-white/10 flex items-center justify-between gap-4">
+        <div className="relative z-20 mt-8 pt-6 border-t border-white/10 flex items-center justify-between gap-4">
           <button type="button" onClick={handleBack} className="btn-3d-slate text-sm">
             <ArrowLeft className="h-4 w-4" />
             <span>{currentStep === 2 ? 'Back to Login' : 'Back'}</span>
