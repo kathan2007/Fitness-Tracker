@@ -181,8 +181,8 @@ def _get_exercises_for_groups(
     compound_first: bool = True,
 ) -> List[ExerciseLibrary]:
     """
-    Fetch exercises from ExerciseLibrary for the given muscle groups.
-    Prefer compounds first for advanced. Deterministic sort.
+    Fetch exercises from ExerciseLibrary evenly across the given muscle groups.
+    Prefer compounds first within each group. Deterministic sort.
     Beginner/intermediate may include one level above.
     """
     level_priority = {
@@ -207,8 +207,35 @@ def _get_exercises_for_groups(
 
     if len(exercises) <= count:
         return exercises
-    # Take exactly `count`, preserving compound-first order
-    return exercises[:count]
+
+    # Bucket by muscle_group preserving order, then pick round-robin so every
+    # muscle group in the split (e.g. chest + shoulders + triceps) is included.
+    buckets: Dict[str, List[ExerciseLibrary]] = {mg: [] for mg in muscle_groups}
+    for ex in exercises:
+        if ex.muscle_group in buckets:
+            buckets[ex.muscle_group].append(ex)
+
+    selected: List[ExerciseLibrary] = []
+    seen_ids = set()
+    while len(selected) < count:
+        added_any = False
+        for mg in muscle_groups:
+            if len(selected) >= count:
+                break
+            while buckets[mg]:
+                candidate = buckets[mg].pop(0)
+                if candidate.id not in seen_ids:
+                    selected.append(candidate)
+                    seen_ids.add(candidate.id)
+                    added_any = True
+                    break
+        if not added_any:
+            break
+
+    if compound_first:
+        selected.sort(key=lambda e: (not e.is_compound, muscle_groups.index(e.muscle_group) if e.muscle_group in muscle_groups else 99, e.name))
+
+    return selected
 
 
 # ── Set/rep derivation ────────────────────────────────────────────────────────

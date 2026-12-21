@@ -270,6 +270,7 @@ function mapBackendPlanToWeeklySplit(backendDays = [], completedExercisesByDay =
       weekday: wd,
       isRestDay: Boolean(dayObj.is_rest_day),
       title: dayObj.focus || (dayObj.is_rest_day ? 'Active Recovery & Mobility' : 'Training'),
+      muscleGroup: dayObj.focus || (dayObj.is_rest_day ? 'Active Recovery & Mobility' : 'Training'),
       exercises: (dayObj.planned_exercises || []).map((pe) => {
         const ex = pe.exercise || {};
         const peId = String(pe.id);
