@@ -143,6 +143,7 @@ class OnboardingView(APIView):
                 workout_level=profile.workout_level,
                 days_per_week=profile.days_per_week,
                 fitness_goal=profile.fitness_goal,
+                workout_location=profile.workout_location,
             )
             _build_workout_plan_from_generated(user, plan_data)
 
@@ -350,6 +351,7 @@ class WorkoutRegenerateView(APIView):
             workout_level=profile.workout_level,
             days_per_week=profile.days_per_week,
             fitness_goal=profile.fitness_goal,
+            workout_location=profile.workout_location,
         )
         _build_workout_plan_from_generated(request.user, plan_data)
 

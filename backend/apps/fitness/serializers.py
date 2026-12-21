@@ -29,7 +29,7 @@ class OnboardingSerializer(serializers.ModelSerializer):
         fields = [
             "age", "gender", "height_cm", "weight_kg", "target_weight_kg",
             "activity_level", "character_id", "fitness_goal", "diet_preference",
-            "workout_level", "workout_split", "days_per_week",
+            "workout_level", "workout_split", "workout_location", "days_per_week",
             "water_goal_glasses", "water_reminder_interval_minutes",
             "sound_alert_enabled", "step_goal",
         ]

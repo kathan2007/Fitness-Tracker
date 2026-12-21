@@ -368,6 +368,7 @@ export async function saveProfile(profile) {
       diet_preference: mapDietToBackend(profile.dietPreference),
       workout_level: (profile.experienceLevel || 'Beginner').toLowerCase(),
       workout_split: mapSplitToBackend(profile.trainingFrequency),
+      workout_location: (profile.workoutLocation || 'Gym').toLowerCase(),
       days_per_week: mapDaysPerWeek(profile.trainingFrequency),
       water_goal_glasses: Math.max(4, Math.round((localTargets.waterTargetMl || 2500) / 250)),
       water_reminder_interval_minutes: 60,
@@ -552,17 +553,21 @@ export async function updateWorkoutPlan(userId, weeklySplit) {
 export async function getExerciseLibrary() {
   if (!USE_MOCK) {
     const items = await httpRequest('GET', '/api/exercises');
-    return (items || []).map((ex) => ({
-      id: ex.id,
-      exerciseId: ex.id,
-      name: ex.name,
-      muscleGroup: ex.muscle_group ? ex.muscle_group.charAt(0).toUpperCase() + ex.muscle_group.slice(1) : 'Full Body',
-      level: ex.level ? ex.level.charAt(0).toUpperCase() + ex.level.slice(1) : 'Beginner',
-      location: 'both',
-      isPrimary: Boolean(ex.is_compound),
-      gif: ex.form_media_url || guessExerciseGif(ex.name),
-      instructions: ex.equipment ? `Equipment: ${ex.equipment}` : 'Control the movement with steady tempo.',
-    }));
+    return (items || []).map((ex) => {
+      const eq = String(ex.equipment || '').toLowerCase();
+      const isHomeSafe = ['bodyweight', 'dumbbell', 'kettlebell', 'equipment'].includes(eq);
+      return {
+        id: ex.id,
+        exerciseId: ex.id,
+        name: ex.name,
+        muscleGroup: ex.muscle_group ? ex.muscle_group.charAt(0).toUpperCase() + ex.muscle_group.slice(1) : 'Full Body',
+        level: ex.level ? ex.level.charAt(0).toUpperCase() + ex.level.slice(1) : 'Beginner',
+        location: isHomeSafe ? 'both' : 'gym',
+        isPrimary: Boolean(ex.is_compound),
+        gif: ex.form_media_url || guessExerciseGif(ex.name),
+        instructions: ex.equipment ? `Equipment: ${ex.equipment}` : 'Control the movement with steady tempo.',
+      };
+    });
   }
   await delay(100);
   return EXERCISE_LIBRARY;

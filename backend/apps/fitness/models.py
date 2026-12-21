@@ -48,6 +48,11 @@ class WorkoutSplit(models.TextChoices):
     FULL_BODY = "full_body", "Full Body"
 
 
+class WorkoutLocation(models.TextChoices):
+    GYM = "gym", "Gym"
+    HOME = "home", "Home"
+
+
 class MealType(models.TextChoices):
     BREAKFAST = "breakfast", "Breakfast"
     LUNCH = "lunch", "Lunch"
@@ -112,6 +117,9 @@ class UserProfile(models.Model):
     )
     workout_split = models.CharField(
         max_length=20, choices=WorkoutSplit.choices, default=WorkoutSplit.FULL_BODY
+    )
+    workout_location = models.CharField(
+        max_length=10, choices=WorkoutLocation.choices, default=WorkoutLocation.GYM
     )
     days_per_week = models.PositiveSmallIntegerField(
         default=3, validators=[MinValueValidator(3), MaxValueValidator(6)]

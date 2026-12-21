@@ -174,16 +174,20 @@ def _assign_active_weekdays(days_per_week: int) -> List[int]:
 
 # ── Exercise fetching ─────────────────────────────────────────────────────────
 
+HOME_EQUIPMENT = ("Bodyweight", "Dumbbell", "Kettlebell", "Equipment")
+
+
 def _get_exercises_for_groups(
     muscle_groups: List[str],
     level: str,
     count: int,
     compound_first: bool = True,
+    workout_location: str = "gym",
 ) -> List[ExerciseLibrary]:
     """
     Fetch exercises from ExerciseLibrary evenly across the given muscle groups.
+    Filters out machines/cables/barbells when workout_location == 'home'.
     Prefer compounds first within each group. Deterministic sort.
-    Beginner/intermediate may include one level above.
     """
     level_priority = {
         "beginner": ["beginner"],
@@ -192,12 +196,13 @@ def _get_exercises_for_groups(
     }
     allowed_levels = level_priority.get(level, ["beginner"])
 
-    qs = (
-        ExerciseLibrary.objects
-        .filter(muscle_group__in=muscle_groups, level__in=allowed_levels)
-        .order_by("-is_compound", "muscle_group", "name")  # deterministic
+    qs = ExerciseLibrary.objects.filter(
+        muscle_group__in=muscle_groups, level__in=allowed_levels
     )
-    exercises = list(qs)
+    if workout_location == "home":
+        qs = qs.filter(equipment__in=HOME_EQUIPMENT)
+
+    exercises = list(qs.order_by("-is_compound", "muscle_group", "name"))
 
     # For beginner — filter to exclude complex equipment
     if level == "beginner":
@@ -265,6 +270,7 @@ def generate_workout_plan(
     workout_level: str,
     days_per_week: int,
     fitness_goal: str,
+    workout_location: str = "gym",
 ) -> List[Dict[str, Any]]:
     """
     Returns a list of 7 day dicts (indexed 0=Sun … 6=Sat).
@@ -317,7 +323,11 @@ def generate_workout_plan(
             muscle_groups = tmpl["muscle_groups"]
 
             db_exercises = _get_exercises_for_groups(
-                muscle_groups, workout_level, exercises_per_day, compound_first=True
+                muscle_groups,
+                workout_level,
+                exercises_per_day,
+                compound_first=True,
+                workout_location=workout_location,
             )
 
             exercise_list = []
@@ -334,7 +344,10 @@ def generate_workout_plan(
 
             # Fat loss finisher
             if fitness_goal == "fat_loss":
-                cardio = ExerciseLibrary.objects.filter(muscle_group="cardio").first()
+                cardio_qs = ExerciseLibrary.objects.filter(muscle_group="cardio")
+                if workout_location == "home":
+                    cardio_qs = cardio_qs.filter(equipment__in=HOME_EQUIPMENT)
+                cardio = cardio_qs.first()
                 if cardio:
                     exercise_list.append({
                         "exercise_id": cardio.id,
